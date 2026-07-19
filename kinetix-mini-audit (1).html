@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kinetix — мини-аудит</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --bg:#06070d;
+    --surface:#0f1220;
+    --surface-2:#161a2e;
+    --border:#232842;
+    --cyan:#4fd1ff;
+    --mint:#34d9a8;
+    --text:#f4f5fa;
+    --muted:#8790b3;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter', -apple-system, sans-serif;
+    position:relative;
+    min-height:100vh;
+  }
+  .display{ font-family:'Space Grotesk', 'Inter', sans-serif; }
+
+  body::before{
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(79,209,255,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,209,255,0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events:none;
+    z-index:0;
+  }
+  body::after{
+    content:'';
+    position:fixed; top:-20%; right:-10%;
+    width:60vw; height:60vw;
+    background:radial-gradient(circle, rgba(79,209,255,0.10) 0%, transparent 65%);
+    pointer-events:none; z-index:0;
+  }
+
+  .stage{
+    position:relative; z-index:1;
+    min-height:100vh; width:100vw;
+    display:flex; flex-direction:column;
+    padding: 4vh 6vw 5vh;
+  }
+
+  .brand{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 3.5vh;
+  }
+  .brand-name{ font-size:1.4rem; font-weight:700; letter-spacing:-0.02em; }
+  .brand-name .x{ color:var(--cyan); }
+  .brand-tag{ color:var(--muted); font-size:0.85rem; }
+  .step-label{ color:var(--muted); font-size:0.85rem; font-family:'Space Grotesk',sans-serif; }
+
+  .screen{ flex:1; display:none; flex-direction:column; }
+  .screen.active{ display:flex; }
+
+  #screen-intro{ align-items:flex-start; justify-content:center; max-width:800px; }
+  #screen-intro h1{
+    font-size:clamp(2.1rem, 4.6vw, 3.4rem);
+    font-weight:700; line-height:1.06; letter-spacing:-0.02em;
+    margin-bottom:1.2rem;
+  }
+  #screen-intro h1 span{ color:var(--cyan); }
+  #screen-intro p{ color:var(--muted); font-size:1.1rem; max-width:560px; margin-bottom:2.5rem; }
+  .start-btn{
+    display:inline-flex; align-items:center; gap:12px;
+    background:var(--cyan); color:#05070d;
+    font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:1.1rem;
+    padding:1.05rem 2.1rem; border-radius:100px; border:none; cursor:pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .start-btn:hover{ transform:translateY(-2px); box-shadow:0 10px 30px rgba(79,209,255,0.35); }
+
+  .q-eyebrow{ color:var(--cyan); font-family:'Space Grotesk',sans-serif; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.7rem;}
+  .q-title{ font-size:clamp(1.4rem,2.8vw,2.1rem); font-weight:700; letter-spacing:-0.02em; margin-bottom:1.8rem; max-width:760px;}
+  .options{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));
+    gap:12px;
+  }
+  .opt{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:1.1rem 1.3rem;
+    cursor:pointer;
+    text-align:left;
+    font-family:'Inter',sans-serif;
+    color:var(--text);
+    font-size:0.98rem;
+    font-weight:500;
+    transition: all .18s ease;
+    display:flex; align-items:center; gap:12px;
+  }
+  .opt small{ display:block; color:var(--muted); font-size:0.82rem; font-weight:400; margin-top:2px; }
+  .opt .emoji{ font-size:1.35rem; flex-shrink:0; }
+  .opt:hover{ border-color:var(--cyan); background:var(--surface-2); transform:translateY(-2px); }
+
+  .back-link{
+    margin-top:1.5rem; padding-top:0.5rem;
+    color:var(--muted); font-size:0.9rem; cursor:pointer; width:fit-content;
+  }
+  .back-link:hover{ color:var(--text); }
+
+  #screen-analyzing{ align-items:center; justify-content:center; }
+  .scan-box{ text-align:center; }
+  .scan-line-wrap{
+    width:280px; height:3px; background:var(--border); border-radius:3px;
+    overflow:hidden; margin:0 auto 1.6rem; position:relative;
+  }
+  .scan-line{
+    position:absolute; top:0; left:0; height:100%; width:40%;
+    background:linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scan 1.1s ease-in-out infinite;
+  }
+  @keyframes scan{
+    0%{ left:-40%; } 100%{ left:100%; }
+  }
+  #screen-analyzing p{ font-family:'Space Grotesk',sans-serif; color:var(--muted); font-size:1rem; letter-spacing:0.02em; }
+
+  #screen-result{ justify-content:flex-start; max-width:860px; }
+  .result-eyebrow{ color:var(--mint); font-family:'Space Grotesk',sans-serif; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.9rem;}
+  .result-card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:2rem 2.2rem;
+    position:relative;
+    overflow:hidden;
+    margin-bottom:1rem;
+  }
+  .result-card.primary::before{
+    content:''; position:absolute; top:0; left:0; width:5px; height:100%;
+    background:linear-gradient(180deg, var(--cyan), var(--mint));
+  }
+  .result-card.secondary{
+    padding:1.5rem 1.8rem 1.5rem 2rem;
+    background:var(--surface-2);
+  }
+  .card-tag{ font-family:'Space Grotesk',sans-serif; font-size:0.75rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); margin-bottom:0.5rem; }
+  .primary .card-tag{ color:var(--cyan); }
+  .agent-name{ font-family:'Space Grotesk',sans-serif; font-size:clamp(1.35rem,2.6vw,1.9rem); font-weight:700; margin-bottom:0.5rem; }
+  .secondary .agent-name{ font-size:1.15rem; }
+  .agent-price{ display:inline-block; background:rgba(79,209,255,0.12); color:var(--cyan); border:1px solid rgba(79,209,255,0.3); padding:0.3rem 0.8rem; border-radius:100px; font-weight:600; font-size:0.88rem; margin-bottom:1.1rem; }
+  .agent-desc{ color:var(--text); font-size:1rem; line-height:1.55; margin-bottom:1rem; }
+  .secondary .agent-desc{ font-size:0.92rem; color:var(--muted); margin-bottom:0; }
+  .agent-proof{ color:var(--muted); font-size:0.92rem; border-top:1px solid var(--border); padding-top:1rem; line-height:1.55; }
+  .agent-proof b{ color:var(--mint); font-weight:600; }
+  .result-actions{ display:flex; gap:14px; margin-top:0.6rem; flex-wrap:wrap; }
+  .restart-btn{
+    background:transparent; border:1px solid var(--border); color:var(--muted);
+    font-family:'Inter',sans-serif; padding:0.8rem 1.5rem; border-radius:100px; cursor:pointer; font-size:0.92rem;
+    transition:all .15s;
+  }
+  .restart-btn:hover{ border-color:var(--cyan); color:var(--text); }
+  .cta-btn{
+    background:var(--cyan); color:#05070d; font-weight:700; font-family:'Space Grotesk',sans-serif;
+    padding:0.8rem 1.7rem; border-radius:100px; border:none; cursor:pointer; font-size:0.92rem;
+    text-decoration:none; display:inline-flex; align-items:center;
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="brand">
+    <div>
+      <div class="brand-name display">Kinetix<span class="x">.</span></div>
+      <div class="brand-tag">мини-аудит на 60 секунд</div>
+    </div>
+    <div class="step-label display" id="stepLabel"></div>
+  </div>
+
+  <div class="screen active" id="screen-intro">
+    <h1 class="display">Узнайте за <span>60 секунд</span>, какой ИИ-агент закроет вашу рутину</h1>
+    <p>Ответьте на пару вопросов — покажем конкретное решение и цену. Без записи на консультацию, прямо сейчас.</p>
+    <button class="start-btn" onclick="goTo('size')">Начать аудит →</button>
+  </div>
+
+  <div class="screen" id="screen-size">
+    <div class="q-eyebrow display">Шаг 1</div>
+    <div class="q-title display">Какого размера ваш бизнес?</div>
+    <div class="options" id="size-options"></div>
+    <div class="back-link" onclick="goTo('intro')">← назад</div>
+  </div>
+
+  <!-- SME PATH -->
+  <div class="screen" id="screen-niche">
+    <div class="q-eyebrow display">Шаг 2</div>
+    <div class="q-title display">В какой вы сфере?</div>
+    <div class="options" id="niche-options"></div>
+    <div class="back-link" onclick="goTo('size')">← назад</div>
+  </div>
+
+  <div class="screen" id="screen-problem">
+    <div class="q-eyebrow display">Шаг 3</div>
+    <div class="q-title display">Что сейчас больше всего съедает время?</div>
+    <div class="options" id="problem-options"></div>
+    <div class="back-link" onclick="goTo('niche')">← назад</div>
+  </div>
+
+  <div class="screen" id="screen-problem-fallback">
+    <div class="q-eyebrow display">Уточняем</div>
+    <div class="q-title display">Хорошо, давайте иначе — что честно утомляет команду больше всего?</div>
+    <div class="options" id="problem-fallback-options"></div>
+    <div class="back-link" onclick="goTo('problem')">← назад</div>
+  </div>
+
+  <!-- ENTERPRISE PATH -->
+  <div class="screen" id="screen-direction">
+    <div class="q-eyebrow display">Шаг 2</div>
+    <div class="q-title display">Какое направление сейчас важнее всего оптимизировать?</div>
+    <div class="options" id="direction-options"></div>
+    <div class="back-link" onclick="goTo('size')">← назад</div>
+  </div>
+
+  <div class="screen" id="screen-direction-fallback">
+    <div class="q-eyebrow display">Уточняем</div>
+    <div class="q-title display">Тогда встречный вопрос: что сейчас приоритетнее?</div>
+    <div class="options" id="direction-fallback-options"></div>
+    <div class="back-link" onclick="goTo('direction')">← назад</div>
+  </div>
+
+  <div class="screen" id="screen-analyzing">
+    <div class="scan-box">
+      <div class="scan-line-wrap"><div class="scan-line"></div></div>
+      <p class="display">анализируем ваш случай…</p>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-result">
+    <div class="result-eyebrow display">Ваш результат</div>
+    <div id="result-cards"></div>
+    <div class="result-actions">
+      <button class="restart-btn" onclick="goTo('intro')">↺ Пройти опрос ещё раз</button>
+      <a class="cta-btn" href="https://kinetix-agency.ru/contacts" target="_blank" rel="noopener">Записаться на полный аудит →</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== РАЗМЕР БИЗНЕСА =====
+const sizes = [
+  {id:'small', emoji:'🏪', label:'Малый бизнес', sub:'до 15 человек'},
+  {id:'medium', emoji:'🏢', label:'Средний бизнес', sub:'15–100 человек'},
+  {id:'large', emoji:'🏭', label:'Крупный / несколько направлений', sub:'100+ человек'}
+];
+
+// ===== НИШИ (SME) =====
+const niches = [
+  {id:'auto', emoji:'🚗', label:'Автосервис / СТО'},
+  {id:'med', emoji:'🏥', label:'Медицина / клиника'},
+  {id:'beauty', emoji:'💇', label:'Салон красоты / бьюти'},
+  {id:'travel', emoji:'✈️', label:'Турагентство'},
+  {id:'edu', emoji:'🎓', label:'Онлайн-школа / образование'},
+  {id:'b2b', emoji:'💼', label:'B2B-услуги / консалтинг'},
+  {id:'shop', emoji:'🛒', label:'Розница / e-commerce'},
+  {id:'hotel', emoji:'🏨', label:'Гостиницы / апартаменты'},
+  {id:'food', emoji:'🍽️', label:'Кафе / общепит'},
+  {id:'build', emoji:'🏗️', label:'Производство / стройка'},
+  {id:'media', emoji:'📢', label:'Маркетинг / медиа / SMM'},
+  {id:'other', emoji:'✨', label:'Другое'}
+];
+
+// ===== ПРОБЛЕМЫ (SME) =====
+const problems = [
+  {id:'lost_leads', emoji:'📩', label:'Заявки теряются, долго отвечаем клиентам'},
+  {id:'noshow', emoji:'🗓️', label:'Клиенты забывают о записи, много неявок'},
+  {id:'docs', emoji:'📄', label:'Договоры и документы делаем вручную'},
+  {id:'comms', emoji:'📣', label:'Нужно постоянно напоминать / рассылать клиентам'},
+  {id:'control', emoji:'📊', label:'Не вижу, как реально работают менеджеры'},
+  {id:'aftercalls', emoji:'☎️', label:'Звонки в нерабочее время теряются'},
+  {id:'nocard', emoji:'🧾', label:'Нет единой карточки клиента / истории'},
+  {id:'content', emoji:'📱', label:'Не успеваем вести соцсети / контент'},
+  {id:'leads', emoji:'🔍', label:'Не хватает новых лидов / базы клиентов'},
+  {id:'unsure', emoji:'🤔', label:'Не уверен(а), что именно'}
+];
+
+// ===== ПОДВОПРОС ПРИ "НЕ УВЕРЕН" (SME) =====
+const problemFallback = [
+  {id:'comm', emoji:'📞', label:'Общение с клиентами', sub:'звонки, переписка'},
+  {id:'paper', emoji:'🗂️', label:'Бумажная работа и отчёты'},
+  {id:'schedule', emoji:'⏰', label:'Планирование, запись, расписание'},
+  {id:'sales', emoji:'📈', label:'Продажи и поиск новых клиентов'},
+  {id:'reallyunsure', emoji:'🤷', label:'Правда всё сразу понемногу'}
+];
+
+// ===== НАПРАВЛЕНИЯ (КРУПНЫЙ БИЗНЕС) =====
+const directions = [
+  {id:'sales_team', emoji:'🏆', label:'Продажи и работа с клиентами'},
+  {id:'hr_team', emoji:'👥', label:'Найм и HR'},
+  {id:'marketing_team', emoji:'📢', label:'Маркетинг и контент'},
+  {id:'partners_team', emoji:'🤝', label:'Партнёрская / дистрибьюторская сеть'},
+  {id:'logistics_team', emoji:'📦', label:'Логистика и закупки'},
+  {id:'analytics_team', emoji:'📊', label:'Управленческая аналитика'},
+  {id:'branches_team', emoji:'🏬', label:'Сеть точек / филиалов'},
+  {id:'compliance_team', emoji:'🔐', label:'Контроль качества и комплаенс'},
+  {id:'unsure_large', emoji:'🤷', label:'Пока не готов(а) сформулировать'}
+];
+
+// ===== ПОДВОПРОС ПРИ "НЕ ГОТОВ" (КРУПНЫЙ) =====
+const directionFallback = [
+  {id:'revenue', emoji:'💰', label:'Рост выручки'},
+  {id:'costs', emoji:'📉', label:'Сокращение издержек'},
+  {id:'scale', emoji:'🚀', label:'Масштабирование без роста штата'},
+  {id:'reallyunsure2', emoji:'🤷', label:'Нужно обсуждать лично'}
+];
+
+// ===== БИБЛИОТЕКА АГЕНТОВ =====
+const agents = {
+  msg: { name:'Агент «Заявки из мессенджеров»', price:'от 20 000 ₽',
+    desc:'Бот принимает заявку из WhatsApp или Telegram, задаёт уточняющие вопросы, создаёт карточку в CRM и уведомляет менеджера — заявка не теряется, даже если вы не у телефона.' },
+  autozapis: { name:'Агент «Автозапись»', price:'от 15 000 ₽',
+    desc:'Клиент пишет в Telegram — бот сам находит свободное время, записывает и присылает напоминание за час до визита. Администратор больше не нужен на запись.' },
+  reminders: { name:'Агент «Напоминания»', price:'от 10 000 ₽',
+    desc:'За час до визита бот сам напоминает клиенту и предлагает перенести запись, если время не подходит — вы не тратите время на обзвон.' },
+  dogovor: { name:'Агент «Договор»', price:'от 20 000 ₽',
+    desc:'Менеджер вводит данные клиента в бота — агент формирует PDF с печатью и подписью за 2 минуты вместо 15. Договор сразу уходит клиенту.' },
+  rassylka: { name:'Агент «Рассылка»', price:'от 15 000 ₽',
+    desc:'Вы загружаете сообщение или материал — бот рассылает его нужным клиентам, напоминает о событии и собирает обратную связь.' },
+  control: { name:'ИИ-аудит работы менеджеров', price:'от 55 000 ₽',
+    desc:'Агент слушает и расшифровывает все звонки, проверяет соблюдение скриптов и находит ошибки. Вы видите полную картину по продажам.' },
+  operator247: { name:'Агент «Оператор 24/7»', price:'от 45 000 ₽',
+    desc:'Разбирает обращения в WhatsApp и по телефону сам: направляет на запись, считает стоимость или передаёт специалисту. До 90% обращений — без оператора.' },
+  clientcard: { name:'Агент «Карточка клиента»', price:'от 20 000 ₽',
+    desc:'Сразу после звонка или встречи агент собирает всю информацию о клиенте, формирует карточку и подсказывает подходящие варианты из вашей базы.' },
+  voice247: { name:'Голосовой агент «Приём 24/7»', price:'от 35 000 ₽',
+    desc:'Принимает звонки после закрытия офиса, уточняет вопрос клиента, бронирует свободное время и сохраняет данные — ни один звонок не теряется.' },
+  content: { name:'Агент «Контент-автопилот»', price:'от 30 000 ₽',
+    desc:'Готовит анонсы и публикует посты сразу в нескольких соцсетях по расписанию — раньше это занимало 2-3 часа, теперь 15-20 минут.' },
+  leadgen: { name:'Агент «Лидген с карт»', price:'от 25 000 ₽',
+    desc:'Сам находит компании нужной ниши и города, собирает контакты, рейтинг и сайт — готовая база для холодных продаж в таблице.' },
+  custom: { name:'Кастомная разработка ИИ-агента', price:'от 25 000 ₽',
+    desc:'Ваш случай нестандартный — разберём его лично. Бесплатный аудит займёт 30 минут: найдём рутину, которая стоит вам денег, и подберём решение под неё.' },
+
+  // ==== КОМАНДНЫЕ / КРУПНЫЕ РЕШЕНИЯ ====
+  team_sales: { name:'Мультиагентная команда продаж', price:'от 250 000 ₽ · обсуждается индивидуально',
+    desc:'Связка из 5–10 агентов: первая линия, аудит звонков, аналитика сделок и автономное закрытие — под управлением ИИ-тимлида. Полноценный цифровой отдел продаж под вашим контролем.' },
+  team_hr: { name:'ИИ-команда для найма и HR', price:'от 200 000 ₽ · обсуждается индивидуально',
+    desc:'Собирает отклики с hh.ru и других площадок, анализирует резюме через ИИ, сама приглашает подходящих кандидатов на интервью и присылает HR готовую воронку с оценками.' },
+  team_marketing: { name:'ИИ-маркетинговая команда', price:'от 220 000 ₽ · обсуждается индивидуально',
+    desc:'Связка агентов: готовит контент, публикует в нескольких каналах, анализирует конкурентов и собирает отчётность — работает как виртуальный маркетинговый отдел.' },
+  team_partners: { name:'ИИ-команда для партнёрской сети', price:'от 280 000 ₽ · обсуждается индивидуально',
+    desc:'Для бизнеса с сетью партнёров или дистрибьюторов: отвечает на вопросы партнёров, обучает новичков, считает бонусы и присылает мотивационную аналитику по каждому направлению.' },
+  team_logistics: { name:'ИИ-команда для логистики и закупок', price:'от 250 000 ₽ · обсуждается индивидуально',
+    desc:'Прогнозирует спрос, автоматически формирует заказы поставщикам и контролирует остатки на нескольких складах или точках одновременно.' },
+  team_analytics: { name:'ИИ-аналитический центр для руководства', price:'от 200 000 ₽ · обсуждается индивидуально',
+    desc:'Сводит данные из CRM, продаж, маркетинга и поддержки в единый дашборд с ежедневной сводкой — вся картина бизнеса за 5 минут, а не в разрозненных отчётах.' },
+  team_contact_center: { name:'Мультиканальный контакт-центр', price:'от 280 000 ₽ · обсуждается индивидуально',
+    desc:'Единая система ведёт диалог с клиентом в любом канале — звонок, WhatsApp, сайт, почта — без потери контекста, а сложные случаи передаёт живому оператору.' },
+  team_branches: { name:'ИИ-команда для сети точек', price:'от 260 000 ₽ · обсуждается индивидуально',
+    desc:'Единая система контроля и автоматизации сразу для нескольких локаций, с агрегированной аналитикой по каждой точке отдельно и в сумме.' },
+  team_corp_assistant: { name:'Корпоративный ИИ-ассистент', price:'от 180 000 ₽ · обсуждается индивидуально',
+    desc:'Внутренний бот-помощник для сотрудников: отвечает на вопросы по регламентам, помогает с рутинными задачами, интегрирован с корпоративными системами.' },
+  team_compliance: { name:'Система контроля качества и комплаенса', price:'от 220 000 ₽ · обсуждается индивидуально',
+    desc:'Проверяет звонки и переписку сотрудников на соответствие стандартам компании и требованиям законодательства — критично при высоких репутационных рисках.' }
+};
+
+// problem -> [primary, secondary?]  (SME основной путь)
+const agentByProblem = {
+  lost_leads: ['msg', 'operator247'],
+  noshow: ['autozapis', 'reminders'],
+  docs: ['dogovor', 'clientcard'],
+  comms: ['rassylka', 'content'],
+  control: ['control', 'clientcard'],
+  aftercalls: ['voice247', 'msg'],
+  nocard: ['clientcard', 'control'],
+  content: ['content', 'rassylka'],
+  leads: ['leadgen', 'msg']
+};
+
+// подвопрос "не уверен" (SME)
+const agentByProblemFallback = {
+  comm: ['msg', 'operator247'],
+  paper: ['dogovor', 'clientcard'],
+  schedule: ['autozapis', 'reminders'],
+  sales: ['leadgen', 'msg'],
+  reallyunsure: ['custom']
+};
+
+// направление -> агенты (крупный бизнес)
+const agentByDirection = {
+  sales_team: ['team_sales', 'msg'],
+  hr_team: ['team_hr'],
+  marketing_team: ['team_marketing', 'content'],
+  partners_team: ['team_partners'],
+  logistics_team: ['team_logistics'],
+  analytics_team: ['team_analytics', 'control'],
+  branches_team: ['team_branches'],
+  compliance_team: ['team_compliance', 'control']
+};
+
+// подвопрос "не готов сформулировать" (крупный)
+const agentByDirectionFallback = {
+  revenue: ['team_contact_center', 'msg'],
+  costs: ['team_analytics'],
+  scale: ['team_sales'],
+  reallyunsure2: ['custom']
+};
+
+// ===== ДОКАЗАТЕЛЬСТВА ПО НИШАМ (SME) =====
+const proofByNiche = {
+  auto: 'Как в нашем пилоте во Владивостоке: <b>автосервис стал отвечать клиенту за 2 секунды</b> вместо потерянных заявок в пиковые часы.',
+  med: 'Как у специалиста ЛФК во Владивостоке: <b>неявки снизились на 30%</b>, а запись работает 24/7 без участия специалиста.',
+  beauty: 'Похожая логика уже работает у нас в сфере услуг с записью клиентов — <b>освобождает несколько часов в день</b> у администратора.',
+  travel: 'Как у турагентства во Владивостоке: <b>поиск и подготовка предложения сократились с 3 часов до 20 минут</b>.',
+  edu: 'Как у онлайн-школы английского: <b>сдаваемость домашних заданий выросла до 90%</b>, а координация стала автоматической.',
+  b2b: 'В B2B этот же принцип освобождает менеджеров от рутинной переписки — время уходит на сделки, а не на администрирование.',
+  shop: 'В e-commerce агент берёт на себя обработку заказов и вопросы клиентов, освобождая время на сам бизнес.',
+  hotel: 'Для бизнеса с частым потоком однотипных вопросов от гостей агент отвечает круглосуточно, снимая нагрузку с ресепшена.',
+  food: 'В заведениях с высокой скоростью обращений агент разгружает администратора от типовых вопросов.',
+  build: 'При длинном цикле сделки агент помогает не терять контакт с клиентом на всех этапах — от заявки до документов.',
+  media: 'Для контентных команд это про то, чтобы рутинная публикация и рассылка не съедали часы каждую неделю.',
+  other: 'Мы уже внедряли похожие решения в разных нишах — от туризма до медицины, с измеримым результатом в часах и деньгах.'
+};
+
+const enterpriseProof = 'Для крупного и диверсифицированного бизнеса такие решения — следующий уровень после разовых агентов, которые уже работают у наших клиентов из малого и среднего бизнеса. Обсуждается индивидуально под структуру вашей компании.';
+
+let selectedSize = null;
+let selectedNiche = null;
+
+function renderOptions(container, items, onClick){
+  const el = document.getElementById(container);
+  el.innerHTML = '';
+  items.forEach(item=>{
+    const div = document.createElement('div');
+    div.className = 'opt';
+    div.innerHTML = '<span class="emoji">'+item.emoji+'</span><span>'+item.label+(item.sub? '<small>'+item.sub+'</small>':'')+'</span>';
+    div.onclick = function(){ onClick(item.id); };
+    el.appendChild(div);
+  });
+}
+
+renderOptions('size-options', sizes, function(id){
+  selectedSize = id;
+  if(id === 'large'){ goTo('direction'); } else { goTo('niche'); }
+});
+
+renderOptions('niche-options', niches, function(id){
+  selectedNiche = id;
+  goTo('problem');
+});
+
+renderOptions('problem-options', problems, function(id){
+  if(id === 'unsure'){ goTo('problem-fallback'); return; }
+  runAnalysis(agentByProblem[id], proofByNiche[selectedNiche] || proofByNiche.other);
+});
+
+renderOptions('problem-fallback-options', problemFallback, function(id){
+  runAnalysis(agentByProblemFallback[id], proofByNiche[selectedNiche] || proofByNiche.other);
+});
+
+renderOptions('direction-options', directions, function(id){
+  if(id === 'unsure_large'){ goTo('direction-fallback'); return; }
+  runAnalysis(agentByDirection[id], enterpriseProof);
+});
+
+renderOptions('direction-fallback-options', directionFallback, function(id){
+  runAnalysis(agentByDirectionFallback[id], enterpriseProof);
+});
+
+const screenIds = ['intro','size','niche','problem','problem-fallback','direction','direction-fallback','analyzing','result'];
+const stepLabels = {
+  intro:'', size:'Шаг 1 из 3', niche:'Шаг 2 из 3', problem:'Шаг 3 из 3',
+  'problem-fallback':'Уточняем', direction:'Шаг 2 из 2', 'direction-fallback':'Уточняем',
+  analyzing:'', result:'Готово'
+};
+
+function goTo(name){
+  screenIds.forEach(function(s){
+    document.getElementById('screen-'+s).classList.toggle('active', s===name);
+  });
+  document.getElementById('stepLabel').textContent = stepLabels[name] || '';
+  if(name === 'intro'){ selectedSize=null; selectedNiche=null; window.scrollTo(0,0); }
+}
+
+function runAnalysis(agentIds, proofText){
+  goTo('analyzing');
+  setTimeout(function(){
+    const container = document.getElementById('result-cards');
+    container.innerHTML = '';
+
+    agentIds.forEach(function(agentId, idx){
+      const agent = agents[agentId];
+      const isPrimary = idx === 0;
+      const card = document.createElement('div');
+      card.className = 'result-card ' + (isPrimary ? 'primary' : 'secondary');
+
+      let html = '<div class="card-tag display">' + (isPrimary ? 'Основная рекомендация' : 'Также может пригодиться') + '</div>';
+      html += '<div class="agent-name display">' + agent.name + '</div>';
+      html += '<div class="agent-price">' + agent.price + '</div>';
+      html += '<div class="agent-desc">' + agent.desc + '</div>';
+      if(isPrimary){
+        html += '<div class="agent-proof">' + proofText + '</div>';
+      }
+      card.innerHTML = html;
+      container.appendChild(card);
+    });
+
+    goTo('result');
+  }, 1400);
+}
+</script>
+
+</body>
+</html>
